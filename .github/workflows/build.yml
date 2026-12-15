@@ -1,0 +1,20 @@
+name: Build firmware
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install platformio
+      - run: pio run
+      - run: g++ -std=c++11 -Wall -Wextra -Werror -I include test/meter_math_test.cpp -o /tmp/meter_math_test && /tmp/meter_math_test
