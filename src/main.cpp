@@ -14,6 +14,7 @@
 #include "meter_settings.h"
 #include "settings_page.h"
 #include "shutter_display.h"
+#include "wifi_qr.h"
 
 constexpr int SDA_PIN = 21;
 constexpr int SCL_PIN = 22;
@@ -330,10 +331,11 @@ void drawSettingsConnection() {
   QRCode qr;
   uint8_t modules[137]; // ceil(33 * 33 / 8)
   String url = "http://" + WiFi.softAPIP().toString();
-  // Generated SSID/password contain no characters requiring Wi-Fi QR escaping.
-  String payload = showWebQr ? url : "WIFI:T:WPA;S:" + hotspotName + ";P:" + hotspotPassword + ";;";
+  char wifiPayload[63];
+  bool validPayload = formatWifiQr(wifiPayload, hotspotName.c_str(), hotspotPassword.c_str());
+  String payload = showWebQr ? url : String(wifiPayload);
   screen.fillScreen(TFT_BLACK);
-  if (qrcode_initText(&qr, modules, version, ECC_MEDIUM, payload.c_str()) == 0) {
+  if ((showWebQr || validPayload) && qrcode_initText(&qr, modules, version, ECC_MEDIUM, payload.c_str()) == 0) {
     screen.fillRect(0, 6, 123, 123, TFT_WHITE);
     for (uint8_t y = 0; y < qr.size; ++y) {
       for (uint8_t x = 0; x < qr.size; ++x) {
@@ -346,7 +348,7 @@ void drawSettingsConnection() {
   screen.setTextSize(1);
   screen.setTextColor(TFT_WHITE, TFT_BLACK);
   screen.drawString(showWebQr ? "2. Open settings" : "1. Join Wi-Fi", 128, 6);
-  screen.drawString("Scan QR with phone", 128, 20);
+  screen.drawString(showWebQr ? "Scan with camera" : "Use Wi-Fi scanner", 128, 20);
   screen.drawString(hotspotName, 128, 38);
   screen.drawString("Pass:", 128, 51);
   screen.drawString(hotspotPassword, 128, 62);
@@ -357,9 +359,8 @@ void drawSettingsConnection() {
 
 void openSettings() {
   hotspotName = "LightMeter-" + String(static_cast<uint32_t>(ESP.getEfuseMac()) & 0xffff, HEX);
-  char password[13];
-  snprintf(password, sizeof(password), "%08lx%04lx", (unsigned long)esp_random(),
-           (unsigned long)(esp_random() & 0xffff));
+  char password[14];
+  formatHotspotPassword(password, esp_random(), static_cast<uint16_t>(esp_random()));
   hotspotPassword = password;
   WiFi.mode(WIFI_AP);
   if (!WiFi.softAP(hotspotName.c_str(), hotspotPassword.c_str())) {

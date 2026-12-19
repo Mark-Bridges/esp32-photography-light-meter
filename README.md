@@ -51,6 +51,8 @@ For a trusted reference in lux, use `factor = reference lux / uncalibrated senso
 
 Select **Close Wi-Fi & return to meter**, or hold both buttons again, to exit. Wi-Fi is off during normal metering. Settings mode closes after ten minutes without a button press, page opening, edit, or save; background live-reading refreshes do not keep it awake indefinitely. Single-button ISO/aperture changes now happen on release, and the two-button gesture does not change them.
 
+If an Android camera/scanner displays text or asks you to connect manually, try the QR scanner inside Android's Wi-Fi settings (often under **Add network**). Some generic scanning apps decode the text without offering Wi-Fi setup. The first QR is for joining Wi-Fi; the second opens the settings URL after joining. Generated passphrases start with `m` to avoid all-hex ambiguity, and the Wi-Fi QR explicitly identifies a visible WPA network. If Android has retained an older password for this temporary hotspot, forget that saved network and scan the current code again. Manual entry remains available.
+
 ### Sensor handover
 
 With both sensors valid, the meter switches from TSL2561 to VEML7700 when the calibrated TSL2561 reading exceeds 1000 lux. It switches back when the calibrated VEML7700 reading falls below 500 lux. The gap prevents rapid switching when readings hover near a threshold. An unavailable, adjusting or saturated sensor yields to the other valid sensor.
