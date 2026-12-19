@@ -87,6 +87,9 @@ vm.runInContext(source,context);
   assert.equal(payload.settings.veml,1,'Do not recalibrate the other sensor');
   assert.match(get('cameraResult').textContent,/reference saved/);
   assert.match(get('cameraComparison').textContent,/Live at those settings: 1\/250.0 s/);
+  payload.cameraShutter='1/250 s';
+  await vm.runInContext('refresh()',context);
+  assert.match(get('cameraComparison').textContent,/Live at those settings: 1\/250 s/);
   assert.match(get('exposure').textContent,/VEML7700/,'Show automatic sensor separately');
   // Reopening restores the reference; no stale sample is persisted.
   get('cameraShutter').value='';

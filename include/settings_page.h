@@ -55,7 +55,7 @@ function comparisonText(d){
  const label='Saved camera reference: '+name+', ISO '+c.cameraIso+', f/'+c.cameraAperture+', target '+timeText(c.cameraSeconds)+'. ';
  if(s.status!=='Valid'||!Number.isFinite(s.lux)||s.lux<=0)return label+'Live comparison unavailable: '+s.status;
  const actual=250*c.cameraAperture*c.cameraAperture/(c.cameraIso*s.lux);
- return label+'Live at those settings: '+timeText(actual)+'. '+Math.abs(Math.log2(actual/c.cameraSeconds)).toFixed(2)+' stops '+(actual>=c.cameraSeconds?'longer':'shorter')+' than reference.';
+ return label+'Live at those settings: '+(d.cameraShutter||timeText(actual))+'. '+Math.abs(Math.log2(actual/c.cameraSeconds)).toFixed(2)+' stops '+(actual>=c.cameraSeconds?'longer':'shorter')+' than reference (unrounded).';
 }
 function shutterSeconds(text){
  const match=text.trim().match(/^(\d+(?:\.\d*)?|\.\d+)(?:\s*\/\s*(\d+(?:\.\d*)?|\.\d+))?$/);

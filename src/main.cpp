@@ -13,6 +13,7 @@
 #include "meter_math.h"
 #include "meter_settings.h"
 #include "settings_page.h"
+#include "shutter_display.h"
 
 constexpr int SDA_PIN = 21;
 constexpr int SCL_PIN = 22;
@@ -50,6 +51,16 @@ struct Reading {
   Status status;
 };
 Reading latest = {0, Sensor::None, Status::Starting};
+ShutterDisplay meterShutter, cameraShutter;
+
+const char *meterShutterText(const Reading &reading) {
+  static size_t lastIso = isoIndex, lastAperture = apertureIndex;
+  if (lastIso != isoIndex || lastAperture != apertureIndex) meterShutter.reset();
+  lastIso = isoIndex;
+  lastAperture = apertureIndex;
+  return meterShutter.update(reading.status == Status::Valid ?
+    exposureSeconds(reading.lux, apertureValues[apertureIndex], isoValues[isoIndex]) : NAN);
+}
 
 struct TslRange {
   tsl2561Gain_t gain;
@@ -226,15 +237,19 @@ void configureWeb() {
     MeterSettings current = settings;
     portEXIT_CRITICAL(&readingLock);
     String exposure = statusText(reading.status);
+    const char *shutter = meterShutterText(reading);
     if (reading.status == Status::Valid) {
-      float seconds = exposureSeconds(reading.lux, apertureValues[apertureIndex], isoValues[isoIndex]);
       exposure = "ISO " + String(isoValues[isoIndex]) + " / f/" + String(apertureValues[apertureIndex], 1) +
                  " / EV100 " + String(ev100(reading.lux), 2) + " / ";
-      exposure += seconds < 1 ? "1/" + String(1 / seconds, 0) + " s" : String(seconds, 1) + " s";
+      exposure += shutter;
     }
+    Sample reference = current.cameraSensor == 1 ? t : v;
+    float referenceLux = reference.lux * (current.cameraSensor == 1 ? current.tslFactor : current.vemlFactor);
+    const char *cameraTime = cameraShutter.update(current.cameraSensor != 0 && reference.status == Status::Valid && referenceLux > 0 ?
+      250.f * current.cameraAperture * current.cameraAperture / (current.cameraIso * referenceLux) : NAN);
     String json = "{\"tsl\":" + sensorJson(t, current.tslFactor, hasTsl) +
       ",\"veml\":" + sensorJson(v, current.vemlFactor, hasVeml) +
-      ",\"active\":\"" + (reading.sensor == Sensor::Tsl ? "TSL2561" : reading.sensor == Sensor::Veml ? "VEML7700" : "None") +
+      ",\"cameraShutter\":\"" + cameraTime + "\",\"active\":\"" + (reading.sensor == Sensor::Tsl ? "TSL2561" : reading.sensor == Sensor::Veml ? "VEML7700" : "None") +
       "\",\"exposure\":\"" + exposure + "\",\"settings\":{\"tsl\":" + String(current.tslFactor, 8) +
       ",\"veml\":" + String(current.vemlFactor, 8) + ",\"sleep\":" + String(current.sleepSeconds) +
       ",\"cameraIso\":" + String(current.cameraIso, 0) +
@@ -281,6 +296,8 @@ void configureWeb() {
     portENTER_CRITICAL(&readingLock);
     settings = next;
     portEXIT_CRITICAL(&readingLock);
+    meterShutter.reset();
+    cameraShutter.reset();
     web.send(200, "text/plain", "Settings saved. Calibration applies to the next reading.");
   });
   web.on("/api/touch", HTTP_POST, []() {
@@ -409,6 +426,7 @@ void enterSleep() {
 }
 
 void draw(const Reading &reading) {
+  const char *shutter = meterShutterText(reading);
   screen.fillScreen(TFT_BLACK);
   screen.setTextColor(TFT_WHITE, TFT_BLACK);
   screen.setTextFont(2);
@@ -427,13 +445,8 @@ void draw(const Reading &reading) {
   }
   screen.printf("%s  %.2f lux\n", reading.sensor == Sensor::Tsl ? "TSL2561" : "VEML7700", reading.lux);
   screen.printf("EV100 %.1f\n", ev100(reading.lux));
-  float seconds = exposureSeconds(reading.lux, apertureValues[apertureIndex], isoValues[isoIndex]);
   screen.setTextFont(4);
-  if (seconds < 1.0f) {
-    screen.printf("1/%.0f s", 1.0f / seconds);
-  } else {
-    screen.printf("%.1f s", seconds);
-  }
+  screen.print(shutter);
 }
 
 void setup() {

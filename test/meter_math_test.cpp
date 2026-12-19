@@ -1,8 +1,26 @@
 #include <cassert>
 #include <cmath>
+#include <cstring>
 #include "meter_math.h"
+#include "shutter_display.h"
 
 int main() {
+  ShutterDisplay shutter;
+  assert(std::strcmp(shutter.update(1.f/247), "1/250 s") == 0);
+  float boundary = std::sqrt((1.f/250) * (1.f/200));
+  assert(std::strcmp(shutter.update(boundary * std::exp2(.04f)), "1/250 s") == 0);
+  assert(std::strcmp(shutter.update(boundary * std::exp2(.10f)), "1/200 s") == 0);
+  assert(std::strcmp(shutter.update(boundary * std::exp2(-.04f)), "1/200 s") == 0);
+  assert(std::strcmp(shutter.update(boundary * std::exp2(-.10f)), "1/250 s") == 0);
+  assert(std::strcmp(shutter.update(8), "8 s") == 0); // Immediate large change.
+  assert(std::strcmp(shutter.update(31), "> 30 s (Bulb)") == 0);
+  assert(std::strcmp(shutter.update(1.f/9000), "< 1/8000 s") == 0);
+  assert(std::strcmp(shutter.update(NAN), "--") == 0);
+  assert(std::strcmp(shutter.update(0), "--") == 0);
+  for (const auto &step : shutterSteps) {
+    shutter.reset();
+    assert(std::strcmp(shutter.update(step.seconds), step.label) == 0);
+  }
   assert(std::fabs(ev100(1000.0f) - std::log2(400.0f)) < 0.001f);
   assert(std::fabs(exposureSeconds(1000.0f, 4.0f, 100) - 0.04f) < 0.0001f);
   assert(std::fabs(exposureSeconds(1000.0f, 4.0f, 200) - 0.02f) < 0.0001f);
