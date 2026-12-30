@@ -239,6 +239,8 @@ void configureWeb() {
     portEXIT_CRITICAL(&readingLock);
     String exposure = statusText(reading.status);
     const char *shutter = meterShutterText(reading);
+    float shutterOffset = meterShutter.offsetStops(reading.status == Status::Valid ?
+      exposureSeconds(reading.lux, apertureValues[apertureIndex], isoValues[isoIndex]) : NAN);
     if (reading.status == Status::Valid) {
       exposure = "ISO " + String(isoValues[isoIndex]) + " / f/" + String(apertureValues[apertureIndex], 1) +
                  " / EV100 " + String(ev100(reading.lux), 2) + " / ";
@@ -250,6 +252,8 @@ void configureWeb() {
       250.f * current.cameraAperture * current.cameraAperture / (current.cameraIso * referenceLux) : NAN);
     String json = "{\"tsl\":" + sensorJson(t, current.tslFactor, hasTsl) +
       ",\"veml\":" + sensorJson(v, current.vemlFactor, hasVeml) +
+      ",\"meterIso\":" + String(isoValues[isoIndex]) + ",\"meterAperture\":" + String(apertureValues[apertureIndex], 1) +
+      ",\"meterShutter\":\"" + shutter + "\",\"shutterOffset\":" + (isfinite(shutterOffset) ? String(shutterOffset, 4) : String("null")) +
       ",\"cameraShutter\":\"" + cameraTime + "\",\"active\":\"" + (reading.sensor == Sensor::Tsl ? "TSL2561" : reading.sensor == Sensor::Veml ? "VEML7700" : "None") +
       "\",\"exposure\":\"" + exposure + "\",\"settings\":{\"tsl\":" + String(current.tslFactor, 8) +
       ",\"veml\":" + String(current.vemlFactor, 8) + ",\"sleep\":" + String(current.sleepSeconds) +
@@ -430,10 +434,11 @@ void draw(const Reading &reading) {
   const char *shutter = meterShutterText(reading);
   screen.fillScreen(TFT_BLACK);
   screen.setTextColor(TFT_WHITE, TFT_BLACK);
+  screen.setTextFont(4);
+  screen.drawString("ISO " + String(isoValues[isoIndex]), 4, 3);
+  screen.drawRightString("f/" + String(apertureValues[apertureIndex], 1), 236, 3, 4);
   screen.setTextFont(2);
-  screen.setCursor(4, 3);
-  screen.printf("ISO %d    f/%.1f", isoValues[isoIndex], apertureValues[apertureIndex]);
-  screen.setCursor(4, 25);
+  screen.setCursor(4, 36);
   if (reading.status != Status::Valid) {
     const char *message = "Sensor error";
     if (reading.status == Status::Starting) message = "Starting...";
@@ -447,7 +452,16 @@ void draw(const Reading &reading) {
   screen.printf("%s  %.2f lux\n", reading.sensor == Sensor::Tsl ? "TSL2561" : "VEML7700", reading.lux);
   screen.printf("EV100 %.1f\n", ev100(reading.lux));
   screen.setTextFont(4);
+  screen.setCursor(4, 76);
   screen.print(shutter);
+  float offset = meterShutter.offsetStops(exposureSeconds(reading.lux, apertureValues[apertureIndex], isoValues[isoIndex]));
+  screen.setTextFont(2);
+  screen.setCursor(4, 108);
+  if (isfinite(offset)) {
+    float rounded = roundf(offset * 10) / 10;
+    if (rounded == 0) screen.print("0.0 stop (on target)");
+    else screen.printf("%+.1f stop (%s)", rounded, rounded > 0 ? "over" : "under");
+  } else screen.print("Outside shutter range");
 }
 
 void setup() {

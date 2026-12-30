@@ -16,7 +16,7 @@ static const ShutterStep shutterSteps[] = {
   {1.f/30,"1/30 s"},{1.f/25,"1/25 s"},{1.f/20,"1/20 s"},
   {1.f/15,"1/15 s"},{1.f/13,"1/13 s"},{1.f/10,"1/10 s"},
   {1.f/8,"1/8 s"},{1.f/6,"1/6 s"},{1.f/5,"1/5 s"},{1.f/4,"1/4 s"},
-  {.3f,"0.3 s"},{.4f,"0.4 s"},{.5f,"0.5 s"},{.6f,"0.6 s"},{.8f,"0.8 s"},
+  {1.f/3,"1/3 s"},{1.f/2.5f,"1/2.5 s"},{1.f/2,"1/2 s"},{1.f/1.6f,"1/1.6 s"},{1.f/1.3f,"1/1.3 s"},
   {1,"1 s"},{1.3f,"1.3 s"},{1.6f,"1.6 s"},{2,"2 s"},{2.5f,"2.5 s"},
   {3,"3 s"},{4,"4 s"},{5,"5 s"},{6,"6 s"},{8,"8 s"},{10,"10 s"},
   {13,"13 s"},{15,"15 s"},{20,"20 s"},{25,"25 s"},{30,"30 s"}
@@ -25,6 +25,12 @@ static const ShutterStep shutterSteps[] = {
 class ShutterDisplay {
  public:
   void reset() { index = -1; }
+  // Positive means the displayed shutter gives more exposure than the exact
+  // metered time; negative means less. Use the retained hysteresis step.
+  float offsetStops(float exactSeconds) const {
+    return index >= 0 && isfinite(exactSeconds) && exactSeconds > 0 ?
+      log2f(shutterSteps[index].seconds / exactSeconds) : NAN;
+  }
   const char *update(float seconds) {
     constexpr int count = sizeof(shutterSteps) / sizeof(shutterSteps[0]);
     if (!isfinite(seconds) || seconds <= 0) { reset(); return "--"; }

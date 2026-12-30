@@ -6,17 +6,31 @@
 
 int main() {
   ShutterDisplay shutter;
+  assert(std::strcmp(shutter.update(.5f), "1/2 s") == 0);
+  shutter.reset();
+  assert(std::strcmp(shutter.update(.4f), "1/2.5 s") == 0);
+  shutter.reset();
+  assert(std::strcmp(shutter.update(1.f), "1 s") == 0);
+  shutter.reset();
   assert(std::strcmp(shutter.update(1.f/247), "1/250 s") == 0);
+  assert(shutter.offsetStops(1.f/247) < 0); // Faster displayed shutter underexposes.
+  assert(std::fabs(shutter.offsetStops(1.f/247) - std::log2(247.f/250)) < .00001f);
+  assert(std::strcmp(shutter.update(1.f/253), "1/250 s") == 0);
+  assert(shutter.offsetStops(1.f/253) > 0);
   float boundary = std::sqrt((1.f/250) * (1.f/200));
   assert(std::strcmp(shutter.update(boundary * std::exp2(.04f)), "1/250 s") == 0);
+  assert(std::fabs(shutter.offsetStops(boundary * std::exp2(.04f)) -
+    std::log2((1.f/250)/(boundary * std::exp2(.04f)))) < .00001f);
   assert(std::strcmp(shutter.update(boundary * std::exp2(.10f)), "1/200 s") == 0);
   assert(std::strcmp(shutter.update(boundary * std::exp2(-.04f)), "1/200 s") == 0);
   assert(std::strcmp(shutter.update(boundary * std::exp2(-.10f)), "1/250 s") == 0);
   assert(std::strcmp(shutter.update(8), "8 s") == 0); // Immediate large change.
   assert(std::strcmp(shutter.update(31), "> 30 s (Bulb)") == 0);
+  assert(std::isnan(shutter.offsetStops(31)));
   assert(std::strcmp(shutter.update(1.f/9000), "< 1/8000 s") == 0);
   assert(std::strcmp(shutter.update(NAN), "--") == 0);
   assert(std::strcmp(shutter.update(0), "--") == 0);
+  assert(std::isnan(shutter.offsetStops(0)));
   for (const auto &step : shutterSteps) {
     shutter.reset();
     assert(std::strcmp(shutter.update(step.seconds), step.label) == 0);
